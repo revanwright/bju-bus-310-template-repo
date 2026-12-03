@@ -1,0 +1,3 @@
+trip_type,trips,share_surged,mean_surge,airport_effect_without_surge_control,airport_effect_with_surge_control,chi_square_p_value
+Airport,5808,0.2348,1.2566,0.3697,0.365,0.4326
+Non-airport,11019,0.2404,1.2595,0.3697,0.365,0.4326

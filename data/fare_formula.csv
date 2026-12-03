@@ -1,0 +1,5 @@
+term,coefficient,p_value
+Intercept,2.5003,0.0
+airport_trip[T.True],-0.0,0.4775
+distance_km,1.1,0.0
+duration_mins,0.2,0.0

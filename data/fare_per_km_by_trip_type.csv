@@ -1,0 +1,3 @@
+trip_type,trips,mean_fare,mean_km,mean_fare_per_km,sd_fare_per_km,mean_fare_per_min
+Airport,5808,51.141,26.497,1.975,0.864,1.202
+Non-airport,11019,27.912,13.549,2.423,1.514,1.371

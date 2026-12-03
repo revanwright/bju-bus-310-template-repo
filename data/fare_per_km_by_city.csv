@@ -1,0 +1,5 @@
+city,n_airport,n_non_airport,airport_fare_per_km,non_airport_fare_per_km,gap,t,p_value
+Chicago,1531,2448,1.9921,2.5875,-0.5954,-17.2833,0.0
+Houston,1672,2760,1.8576,2.1541,-0.2965,-11.0081,0.0
+Los Angeles,724,2856,1.977,2.037,-0.06,-1.6467,0.0999
+New York,1881,2955,2.0647,2.9121,-0.8474,-18.3663,0.0

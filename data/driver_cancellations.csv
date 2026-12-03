@@ -1,0 +1,3 @@
+trip_type,requests,driver_cancel_rate,chi_square,p_value
+Airport,6763,0.0411,4.068,0.0437
+Non-airport,13030,0.0475,4.068,0.0437

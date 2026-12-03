@@ -1,0 +1,3 @@
+model,airport_effect_per_km,p_value,r_squared,n
+Raw (no controls),-0.4483,0.0,0.0252,16827
+"Controlling for distance, surge, city",0.458,0.0,0.7682,16827

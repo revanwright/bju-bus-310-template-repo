@@ -1,0 +1,2 @@
+test,airport_mean,non_airport_mean,gap,t,p_value,n_airport,n_non_airport
+"Welch t-test, fare per km",1.975,2.4233,-0.4483,-24.4378,0.0,5808,11019

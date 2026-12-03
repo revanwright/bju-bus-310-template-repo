@@ -1,0 +1,10 @@
+distance_band,trip_type,trips,mean_fare_per_km
+0-10 km,Non-airport,5297,2.892
+10-20 km,Airport,1200,2.187
+10-20 km,Non-airport,3047,2.039
+20-30 km,Airport,3028,1.99
+20-30 km,Non-airport,1728,1.95
+30-40 km,Airport,1177,1.817
+30-40 km,Non-airport,702,1.909
+40+ km,Airport,403,1.693
+40+ km,Non-airport,245,1.878
