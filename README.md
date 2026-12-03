@@ -1,33 +1,57 @@
 # BUS 310 RideShare Final Project
 
-**Business question:** [Replace with your one business question]  
-**Segment:** [Replace with your exact segment definition]  
-**Live dashboard:** [Add your `streamlit.app` link here]
+**Business question:** Do airport trips earn less fare per kilometer than non-airport trips across our four cities, and should the platform fix that gap with an airport surcharge, a long-trip pricing change, or no change?
+
+**Segment:** Completed trips only (`status = 'completed'`, n = 16,827). An *airport trip* is one whose pickup **or** dropoff location has `zone_type = 'airport'` (5,808 trips). Every other completed trip is *non-airport* (11,019 trips).
+
+**Live dashboard:** [Add your streamlit.app link here]
+
+## Answer in one paragraph
+
+Airport trips earn $1.98 per km vs $2.42 for other trips, an 18% gap that is highly significant (Welch t = -24.4, p < 0.001). But the fare formula is identical for every zone: base fare = $2.50 + $1.10/km + $0.20/min, times the surge multiplier (regression R² = 1.00, airport term not significant). Airport trips are about twice as long (26.5 km vs 13.5 km), and the flat $2.50 shrinks per km on long trips. Holding distance, surge and city equal, airport trips earn **$0.46 more** per km, not less. Surge rates are the same for both groups, and drivers cancel airport requests *less* often (4.1% vs 4.8%). **Recommendation: no change.** Closing the raw gap would take an $11.88 surcharge per airport trip (23% of the average airport fare) to fix a problem the pricing does not actually have.
 
 ## How to re-run this project
 
+The course database is included in this repo as `rideshare.db` and is always opened **read-only**.
+
 1. Create and activate a Python 3.12 virtual environment:
-   ```bash
-   python -m venv .venv
-   # Windows PowerShell: .venv\Scripts\Activate.ps1
-   # Mac / Linux:        source .venv/bin/activate
+   ```
+   python3 -m venv .venv            # Windows: py -3.12 -m venv .venv
+   source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
    ```
 2. Install dependencies:
-   ```bash
+   ```
    pip install -r requirements.txt
    ```
-3. Run the saved SQL queries in `queries/` against the course RideShare database (read-only).
-4. Run the analysis scripts in `analysis/` in order to reproduce your tests, models, and `data/` outputs.
-5. Launch the dashboard:
-   ```bash
+3. Run the whole analysis in order. This runs every saved query in `queries/` and rewrites the result files in `data/`:
+   ```
+   python analysis/run_all.py
+   ```
+   The first script checks the class baseline (16,827 completed trips, mean fare $35.93, SD $26.44) and stops if it does not match.
+4. Launch the dashboard:
+   ```
    streamlit run app.py
    ```
 
-## Project layout
+## What each file does
 
-- `queries/` — every SQL query you relied on (one `.sql` file each)
-- `analysis/` — Python scripts for statistical tests and models
-- `data/` — small result files read by the dashboard
-- `app.py` — Streamlit dashboard
-- `AGENTS.md` — standing instructions for your AI coding tool
-- `AI_DISCLOSURE.md` — AI tool used, prompt summary, and AI-built parts
+| Step | Query | Script | Output in `data/` |
+|---|---|---|---|
+| Baseline check | `01_baseline_completed_fares.sql` | `01_baseline.py` | (prints only) |
+| Central question: Welch t-test on fare per km | `02_completed_trips_with_zones.sql` | `02_central_ttest.py` | `fare_per_km_by_trip_type.csv`, `central_ttest.csv` |
+| Branch 1: does trip length explain it? Fare formula, regression, distance bands | same | `03_distance_control.py` | `fare_formula.csv`, `airport_effect_models.csv`, `fare_per_km_by_distance_band.csv` |
+| Branch 2: does the gap show up in all four cities? | same | `04_by_city.py` | `fare_per_km_by_city.csv` |
+| Branch 3: do airport trips earn less per minute? | same | `05_per_minute.py` | `fare_per_minute.csv` |
+| Branch 4: does surge pricing change the picture? | same | `06_surge.py` | `surge_by_trip_type.csv` |
+| Branch 5: do drivers cancel airport trips more often? (chi-square) | `03_requested_trips_with_cancellations.sql` | `07_driver_cancellations.py` | `driver_cancellations.csv` |
+| Decision sizing: what surcharge would close the raw gap? | `02_completed_trips_with_zones.sql` | `08_decision.py` | `decision_sizing.csv` |
+
+`analysis/common.py` holds the shared read-only database connection and prints n and rows dropped after every filter.
+
+## Project layout
+- `queries/`: every SQL query relied on (one .sql file each)
+- `analysis/`: Python scripts for statistical tests and models
+- `data/`: small result files read by the dashboard
+- `app.py`: Streamlit dashboard
+- `AGENTS.md`: standing instructions for the AI coding tool
+- `AI_DISCLOSURE.md`: AI tool used, prompt summary, and AI-built parts
