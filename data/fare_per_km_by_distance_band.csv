@@ -1,10 +1,10 @@
-distance_band,trip_type,trips,mean_fare_per_km
-0-10 km,Non-airport,5297,2.892
-10-20 km,Airport,1200,2.187
-10-20 km,Non-airport,3047,2.039
-20-30 km,Airport,3028,1.99
-20-30 km,Non-airport,1728,1.95
-30-40 km,Airport,1177,1.817
-30-40 km,Non-airport,702,1.909
-40+ km,Airport,403,1.693
-40+ km,Non-airport,245,1.878
+distance_band,trip_type,trips,mean_fare_per_km,mean_min_per_km
+Under 15 km,Non-airport,7072,2.686,2.034
+15-20 km,Airport,1198,2.187,2.575
+15-20 km,Non-airport,1269,1.991,1.779
+20-30 km,Airport,3025,1.99,1.88
+20-30 km,Non-airport,1731,1.951,1.747
+30-40 km,Airport,1181,1.819,1.327
+30-40 km,Non-airport,702,1.909,1.741
+40+ km,Airport,404,1.693,0.98
+40+ km,Non-airport,245,1.878,1.747

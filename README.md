@@ -8,7 +8,7 @@
 
 ## Answer in one paragraph
 
-Airport trips earn $1.98 per km vs $2.42 for other trips, an 18% gap that is highly significant (Welch t = -24.4, p < 0.001). But the fare formula is identical for every zone: base fare = $2.50 + $1.10/km + $0.20/min, times the surge multiplier (regression R² = 1.00, airport term not significant). Airport trips are about twice as long (26.5 km vs 13.5 km), and the flat $2.50 shrinks per km on long trips. Holding distance, surge and city equal, airport trips earn **$0.46 more** per km, not less. Surge rates are the same for both groups, and drivers cancel airport requests *less* often (4.1% vs 4.8%). **Recommendation: no change.** Closing the raw gap would take an $11.88 surcharge per airport trip (23% of the average airport fare) to fix a problem the pricing does not actually have.
+Airport trips earn $1.98 per km vs $2.42 for other trips, an 18% gap that is highly significant (Welch t = -24.4, p < 0.001). But the platform prices every zone with one formula: base fare = $2.50 + $1.10/km + $0.20/min, times the surge multiplier (regression R² = 1.00, airport term p = 0.48). Airport trips are about twice as long (26.5 km vs 13.5 km, never under 15 km) and long airport trips run faster, so the flat $2.50 and the per-minute charge are spread over more kilometers. Using controls that match the formula (1/distance, minutes per km, surge, city), on the 15+ km range where airport trips exist, the airport effect is **$0.00 per km (p = 0.93)**. The same holds in each of the four cities and for fare per minute (p = 0.75). Surge rates are the same for both groups (p = 0.43), and drivers cancel airport requests *less* often (4.1% vs 4.8%, p = 0.044). **Recommendation: no change.** Closing the raw gap would take an $11.88 surcharge per airport trip (23% of the average airport fare, about $69,000 across the data) to fix a gap the pricing does not create.
 
 ## How to re-run this project
 
@@ -39,8 +39,8 @@ The course database is included in this repo as `rideshare.db` and is always ope
 |---|---|---|---|
 | Baseline check | `01_baseline_completed_fares.sql` | `01_baseline.py` | (prints only) |
 | Central question: Welch t-test on fare per km | `02_completed_trips_with_zones.sql` | `02_central_ttest.py` | `fare_per_km_by_trip_type.csv`, `central_ttest.csv` |
-| Branch 1: does trip length explain it? Fare formula, regression, distance bands | same | `03_distance_control.py` | `fare_formula.csv`, `airport_effect_models.csv`, `fare_per_km_by_distance_band.csv` |
-| Branch 2: does the gap show up in all four cities? | same | `04_by_city.py` | `fare_per_km_by_city.csv` |
+| Branch 1: does trip length explain it? Fare formula, formula-matched regressions (robust SEs), distance bands | same | `03_distance_control.py` | `fare_formula.csv`, `airport_effect_models.csv`, `fare_per_km_by_distance_band.csv` |
+| Branch 2: does the gap show up in all four cities? Raw t-test and controlled regression per city | same | `04_by_city.py` | `fare_per_km_by_city.csv` |
 | Branch 3: do airport trips earn less per minute? | same | `05_per_minute.py` | `fare_per_minute.csv` |
 | Branch 4: does surge pricing change the picture? | same | `06_surge.py` | `surge_by_trip_type.csv` |
 | Branch 5: do drivers cancel airport trips more often? (chi-square) | `03_requested_trips_with_cancellations.sql` | `07_driver_cancellations.py` | `driver_cancellations.csv` |

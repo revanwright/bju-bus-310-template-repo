@@ -1,3 +1,5 @@
-model,airport_effect_per_km,p_value,r_squared,n
-Raw (no controls),-0.4483,0.0,0.0252,16827
-"Controlling for distance, surge, city",0.458,0.0,0.7682,16827
+model,airport_effect_per_km,ci_low,ci_high,p_value,r_squared,n
+"1. Raw gap, no controls",-0.4483,-0.4843,-0.4124,0.0,0.0252,16827
+"2. Control 1/distance, surge, city",0.0616,0.0433,0.08,0.0,0.9087,16827
+"3. Same, only trips 15+ km",0.0452,0.0369,0.0534,0.0,0.963,9755
+4. Also control minutes per km (15+ km),-0.0002,-0.0038,0.0035,0.9337,0.9917,9755

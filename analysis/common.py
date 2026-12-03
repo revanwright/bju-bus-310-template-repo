@@ -38,4 +38,9 @@ def completed_trips() -> pd.DataFrame:
     df["fare_per_km"] = df["total_fare"] / df["distance_km"]
     df["fare_per_min"] = df["total_fare"] / df["duration_mins"]
     df["surged"] = df["surge_multiplier"] > 1
+    # Terms that match the fare formula (flat base fee spread over the trip)
+    df["inv_km"] = 1 / df["distance_km"]
+    df["min_per_km"] = df["duration_mins"] / df["distance_km"]
+    df["inv_min"] = 1 / df["duration_mins"]
+    df["km_per_min"] = df["distance_km"] / df["duration_mins"]
     return df
