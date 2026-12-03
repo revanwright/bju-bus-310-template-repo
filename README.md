@@ -4,7 +4,7 @@
 
 **Segment:** Completed trips only (`status = 'completed'`, n = 16,827). An *airport trip* is one whose pickup **or** dropoff location has `zone_type = 'airport'` (5,808 trips). Every other completed trip is *non-airport* (11,019 trips).
 
-**Live dashboard:** [Add your streamlit.app link here]
+**Live dashboard:** https://bus310-airport-fares.streamlit.app
 
 ## Answer in one paragraph
 
