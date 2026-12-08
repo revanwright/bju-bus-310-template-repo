@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airport trips aren't underpaid. They're just long. | BUS 310</title>
+<meta name="description" content="An interactive look at 16,827 rideshare trips: why airport trips earn less per kilometer, and why a surcharge is the wrong fix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/scrollama@3.2.0/build/scrollama.min.js"></script>
+<style>
+:root {
+  --paper: #F6F1E7; --paper-2: #FBF8F2; --paper-3: #ECE4D4; --ink: #1C1A17; --ink-2: #3D382F;
+  --muted: #6E665A; --rule: #DCD2C0; --air: #1F4E8C; --air-2: #7FA0C7; --other: #A39B8C;
+  --good: #2F6B4F; --bad: #9B2C2C; --serif: 'Newsreader', Georgia, serif;
+  --sans: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; --mono: 'IBM Plex Mono', Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; }
+a { color: var(--air); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+.wide { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+p.body { font-size: 1.22rem; line-height: 1.62; margin: 0 0 1.2rem; }
+.kicker, .sec-num, .label { font-family: var(--sans); font-size: .76rem; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; }
+
+/* progress + nav */
+#progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--air); z-index: 50; }
+#nav { position: fixed; right: 22px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 14px; }
+#nav a { display: flex; align-items: center; justify-content: flex-end; gap: 10px; text-decoration: none; }
+#nav a span { font-family: var(--sans); font-size: .72rem; color: var(--muted); opacity: 0; transform: translateX(6px); transition: .25s; white-space: nowrap; }
+#nav a i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); transition: .25s; }
+#nav a:hover span, #nav a.on span { opacity: 1; transform: none; }
+#nav a.on i { background: var(--air); border-color: var(--air); transform: scale(1.25); }
+
+/* hero */
+.hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 80px 0 40px; }
+.hero .kicker { color: var(--air); margin-bottom: 1.2rem; }
+.hed { font-weight: 500; font-size: clamp(2.8rem, 6.4vw, 5.2rem); line-height: .98; letter-spacing: -.025em; margin: 0 0 1.4rem; max-width: 15ch; }
+.dek { font-size: clamp(1.25rem, 2vw, 1.55rem); line-height: 1.45; color: #4A443B; max-width: 40ch; margin: 0 0 2rem; }
+.byline { font-family: var(--sans); font-size: .85rem; color: var(--muted); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); padding: .7rem 0; }
+.byline b { color: var(--ink); font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 2.6rem; }
+.stat { padding: 0 1.6rem; border-left: 1px solid var(--rule); }
+.stat:first-child { padding-left: 0; border-left: 0; }
+.stat .num { font-size: clamp(2.6rem, 4.6vw, 3.8rem); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat .num.blue { color: var(--air); }
+.stat .lbl { font-family: var(--sans); font-size: .88rem; line-height: 1.45; color: var(--muted); margin-top: .7rem; max-width: 26ch; }
+.cue { margin-top: 3.2rem; font-family: var(--sans); font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: .6rem; }
+.cue svg { animation: bob 1.8s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(5px); } }
+
+/* section heads */
+.sec { padding-top: 5.5rem; }
+.sec-head { border-top: 1px solid var(--ink); padding-top: 1rem; margin-bottom: 1.6rem; }
+.sec-num { color: var(--muted); }
+.sec-head h2 { font-weight: 500; font-size: clamp(2rem, 3.4vw, 2.7rem); line-height: 1.08; letter-spacing: -.015em; margin: .45rem 0 0; }
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity .8s ease, transform .8s ease; }
+.reveal.in { opacity: 1; transform: none; }
+
+/* scrolly */
+#scrolly { position: relative; display: flex; gap: 48px; margin-top: 1rem; }
+#steps { flex: 0 0 34%; position: relative; z-index: 2; }
+.step { min-height: 88vh; display: flex; align-items: center; }
+.step:first-child { margin-top: 8vh; }
+.step:last-child { min-height: 70vh; margin-bottom: 20vh; }
+.card { background: var(--paper-2); border: 1px solid var(--rule); padding: 1.5rem 1.6rem; opacity: .35; transition: opacity .4s; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+.step.is-active .card { opacity: 1; border-color: #CFC3AD; }
+.card .label { color: var(--air); margin-bottom: .55rem; }
+.card h3 { font-weight: 500; font-size: 1.55rem; line-height: 1.15; margin: 0 0 .7rem; }
+.card p { font-size: 1.08rem; line-height: 1.55; margin: 0; color: var(--ink-2); }
+.card b { color: var(--ink); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: 0; margin-right: 4px; }
+#graphic { flex: 1; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+#g-title { font-family: var(--sans); font-weight: 600; font-size: 1rem; margin-bottom: .2rem; min-height: 1.3em; transition: opacity .3s; }
+#g-sub { font-family: var(--sans); font-size: .85rem; color: var(--muted); margin-bottom: .6rem; min-height: 1.2em; }
+#g-box { position: relative; width: 100%; height: min(68vh, 600px); }
+#g-box canvas, #g-box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#g-legend { font-family: var(--sans); font-size: .82rem; color: var(--muted); margin-top: .5rem; display: flex; gap: 1.2rem; }
+.axis text { font-family: var(--sans); font-size: 12px; fill: var(--muted); }
+.axis line, .axis path { stroke: var(--rule); }
+.axis .domain { display: none; }
+.grid line { stroke: #E6DDCC; }
+.ann { font-family: var(--sans); font-size: 12px; fill: var(--ink); }
+.ann-big { font-family: var(--serif); font-size: 22px; font-weight: 500; }
+
+/* explorer */
+.panel { background: var(--paper-2); border: 1px solid var(--rule); }
+.controls { display: grid; grid-template-columns: 1.3fr 1.2fr 1fr auto; gap: 1.6rem; align-items: end; padding: 1.3rem 1.5rem; border-bottom: 1px solid var(--rule); }
+.ctl .label { color: var(--muted); font-size: .7rem; display: block; margin-bottom: .55rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip, .seg button, .btn { font-family: var(--sans); font-size: .85rem; border: 1px solid #CFC3AD; background: transparent; color: var(--ink-2); padding: .42rem .75rem; cursor: pointer; transition: .15s; border-radius: 2px; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip:hover, .seg button:hover, .btn:hover { border-color: var(--ink); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { margin-left: 0; }
+.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); position: relative; }
+.btn { color: var(--muted); }
+.range2 { position: relative; height: 34px; }
+.range2 input { position: absolute; left: 0; right: 0; top: 10px; width: 100%; pointer-events: none; -webkit-appearance: none; appearance: none; background: none; }
+.range2 input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--air); border: 3px solid var(--paper-2); box-shadow: 0 0 0 1px var(--air); cursor: grab; }
+.range2 input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--air); border: 3px solid var(--paper-2); cursor: grab; }
+.range2 .track { position: absolute; left: 0; right: 0; top: 18px; height: 3px; background: var(--paper-3); }
+.range2 .fill { position: absolute; top: 18px; height: 3px; background: var(--air); }
+.rv { font-family: var(--mono); font-size: .8rem; color: var(--ink); }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--rule); }
+.kpi { padding: 1.2rem 1.5rem; border-left: 1px solid var(--rule); }
+.kpi:first-child { border-left: 0; }
+.kpi .label { color: var(--muted); font-size: .68rem; }
+.kpi .v { font-size: 2.3rem; font-weight: 500; line-height: 1.05; margin: .35rem 0 .3rem; font-variant-numeric: tabular-nums; }
+.kpi .s { font-family: var(--sans); font-size: .8rem; color: var(--muted); line-height: 1.4; }
+.verdict { display: inline-block; font-family: var(--sans); font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: .2rem .45rem; margin-top: .2rem; }
+.verdict.none { background: #E2ECE5; color: var(--good); }
+.verdict.sig { background: #F3E1DC; color: var(--bad); }
+.verdict.tiny { background: #EFE8DA; color: var(--muted); }
+.ex-body { display: block; }
+.ex-chart { padding: 1.2rem 1.5rem; }
+.ex-side { padding: 1.2rem 1.5rem; }
+.mini-title { font-family: var(--sans); font-weight: 600; font-size: .92rem; margin-bottom: .15rem; }
+.mini-sub { font-family: var(--sans); font-size: .8rem; color: var(--muted); margin-bottom: .6rem; }
+#ex-box { position: relative; height: 400px; }
+#ex-box canvas, #ex-box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cityrow { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid #EAE2D3; font-family: var(--sans); font-size: .85rem; }
+.cityrow.off { opacity: .3; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-family: var(--sans); font-size: .78rem; line-height: 1.45; padding: .5rem .65rem; opacity: 0; transition: opacity .12s; z-index: 5; white-space: nowrap; }
+.note { font-family: var(--sans); font-size: .78rem; color: var(--muted); line-height: 1.5; padding: .8rem 1.5rem; }
+
+/* calculator + simulator */
+.tool { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0; }
+.tool .left { padding: 1.5rem; border-right: 1px solid var(--rule); }
+.tool .right { padding: 1.5rem; }
+.slider { margin-bottom: 1.3rem; }
+.slider .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; }
+.slider .top .label { color: var(--muted); font-size: .7rem; }
+.slider input[type=range] { width: 100%; -webkit-appearance: none; appearance: none; height: 3px; background: var(--paper-3); outline: none; }
+.slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--air); border: 3px solid var(--paper-2); box-shadow: 0 0 0 1px var(--air); cursor: grab; }
+.slider input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--air); border: 3px solid var(--paper-2); cursor: grab; }
+.presets { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .2rem; }
+.big { font-size: 3.4rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.big-sub { font-family: var(--sans); font-size: .88rem; color: var(--muted); margin-top: .4rem; }
+.big-sub b { color: var(--air); }
+.out-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 1.5rem; margin-top: 1.2rem; }
+.out .label { color: var(--muted); font-size: .68rem; }
+.out .v { font-size: 1.9rem; font-weight: 500; line-height: 1.1; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.sim-verdict { margin-top: 1.3rem; padding: .9rem 1rem; font-family: var(--sans); font-size: .9rem; line-height: 1.5; border-left: 4px solid var(--good); background: #E9F0EA; transition: .3s; }
+.sim-verdict.bad { border-left-color: var(--bad); background: #F5E6E1; }
+
+/* checks */
+.checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; }
+.check { border-top: 3px solid var(--ink); padding-top: .8rem; }
+.check .q { font-family: var(--sans); font-size: .85rem; font-weight: 600; color: var(--muted); min-height: 2.5rem; line-height: 1.4; }
+.check .a { font-size: 1.9rem; font-weight: 500; margin: .3rem 0 .8rem; }
+.check .d { font-family: var(--sans); font-size: .85rem; line-height: 1.5; color: var(--ink-2); margin-top: .7rem; }
+.cbar { display: grid; grid-template-columns: 60px 1fr 52px; gap: .5rem; align-items: center; font-family: var(--sans); font-size: .78rem; color: var(--muted); margin: .35rem 0; }
+.cbar .b { height: 14px; background: var(--paper-3); position: relative; }
+.cbar .b i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transition: width 1.1s cubic-bezier(.2,.7,.2,1); }
+.cbar .n { font-family: var(--mono); color: var(--ink); text-align: right; }
+
+/* decision */
+.opt { display: grid; grid-template-columns: 1fr 11rem; gap: 1.5rem; padding: 1.3rem 0; border-bottom: 1px solid var(--rule); }
+.opt:first-child { border-top: 1px solid var(--ink); }
+.opt .name { font-size: 1.6rem; font-weight: 500; }
+.opt .why { font-family: var(--sans); font-size: .95rem; line-height: 1.55; color: var(--ink-2); margin-top: .3rem; }
+.opt .v { font-family: var(--sans); font-size: .74rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; text-align: center; padding: .55rem .5rem; border: 1px solid var(--muted); color: var(--muted); align-self: start; }
+.opt.pick { background: #EAF0E8; margin: 0 -1.2rem; padding-left: 1.2rem; padding-right: 1.2rem; border-bottom-color: var(--good); }
+.opt.pick .v { background: var(--good); border-color: var(--good); color: #fff; }
+.limits { background: #EFE8DA; padding: 1.3rem 1.5rem; margin-top: 2.6rem; font-family: var(--sans); font-size: .95rem; line-height: 1.6; color: var(--ink-2); }
+footer { margin-top: 3rem; padding: 1.2rem 0 5rem; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: .8rem; line-height: 1.65; color: var(--muted); }
+
+@media (max-width: 960px) {
+  #nav { display: none; }
+  .controls { grid-template-columns: 1fr 1fr; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  
+  .kpi { border-top: 1px solid var(--rule); }
+  .ex-body, .tool { grid-template-columns: 1fr; }
+  .ex-chart, .tool .left { border-right: 0; border-bottom: 1px solid var(--rule); }
+}
+@media (max-width: 760px) {
+  .wide { padding: 0 18px; }
+  .stats, .checks { grid-template-columns: 1fr; gap: 1.6rem; }
+  .stat { border-left: 0; padding: 0; }
+  #scrolly { display: flex; flex-direction: column; gap: 0; }
+  #graphic { order: -1; height: 100vh; padding: 12px 0; justify-content: flex-start; padding-top: 4vh; }
+  #g-box { height: 58vh; }
+  #steps { margin-top: -100vh; }
+  .step { min-height: 100vh; align-items: flex-end; padding-bottom: 4vh; }
+  .card { opacity: .97 !important; background: rgba(251,248,242,.97); }
+  .controls { grid-template-columns: 1fr; }
+  .opt { grid-template-columns: 1fr; }
+  .big { font-size: 2.8rem; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<nav id="nav">
+  <a href="#top" data-sec="top"><span>Top</span><i></i></a>
+  <a href="#story" data-sec="story"><span>The story</span><i></i></a>
+  <a href="#explore" data-sec="explore"><span>Explore the data</span><i></i></a>
+  <a href="#calc" data-sec="calc"><span>Price a trip</span><i></i></a>
+  <a href="#sim" data-sec="sim"><span>Test a surcharge</span><i></i></a>
+  <a href="#checks" data-sec="checks"><span>Other checks</span><i></i></a>
+  <a href="#decision" data-sec="decision"><span>Decision</span><i></i></a>
+</nav>
+
+<header class="wide hero" id="top" data-sec="top">
+  <div class="kicker">Rideshare pricing &middot; BUS 310 final project</div>
+  <h1 class="hed">Airport trips aren't underpaid. They're just long.</h1>
+  <p class="dek">Airport riders pay <span data-f="rawpct"></span> less per kilometer than everyone else, and a surcharge looks like the obvious fix. The data says the gap comes from trip length, not the airport. The right move is no change.</p>
+  <div class="byline"><b>Evan Wright</b> &nbsp;&middot;&nbsp; December 2026 &nbsp;&middot;&nbsp; <span data-f="n"></span> completed trips in Chicago, Houston, Los Angeles and New York</div>
+  <div class="stats">
+    <div class="stat"><div class="num" id="s1">0%</div><div class="lbl">less per km on airport trips at first glance (<span data-f="airkm"></span> vs <span data-f="othkm"></span>)</div></div>
+    <div class="stat"><div class="num blue" id="s2">$0.00</div><div class="lbl">gap per km once trips of the same distance and speed are compared (<span data-f="finalp"></span>)</div></div>
+    <div class="stat"><div class="num" id="s3">$0.00</div><div class="lbl">extra per airport trip a surcharge would charge riders to close a gap that isn't real</div></div>
+  </div>
+  <div class="cue"><svg width="14" height="18" viewBox="0 0 14 18"><path d="M7 1v15M1 10l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Scroll to see why</div>
+</header>
+
+<!-- ============ SCROLLY ============ -->
+<section id="story" data-sec="story">
+  <div class="wide">
+    <div class="sec-head reveal"><div class="sec-num">1 &middot; The story</div><h2>One chart, 16,827 trips</h2></div>
+    <div id="scrolly">
+      <div id="steps">
+        <div class="step" data-step="0"><div class="card">
+          <div class="label">The gap</div>
+          <h3>At first glance, airport riders get a discount</h3>
+          <p>Each dot is one trip. Airport trips average <b data-f="airkm"></b> per km, every other trip <b data-f="othkm"></b>. The gap is statistically real (<span data-f="tt"></span>).</p>
+        </div></div>
+        <div class="step" data-step="1"><div class="card">
+          <div class="label">The pattern</div>
+          <h3>Spread the trips out by distance</h3>
+          <p>Every trip earns less per km as it gets longer. Airport trips just sit on the long end: <b data-f="airlen"></b> on average vs <b data-f="othlen"></b>.</p>
+        </div></div>
+        <div class="step" data-step="2"><div class="card">
+          <div class="label">The catch</div>
+          <h3>The short trips are all city trips</h3>
+          <p>No airport trip is under 15 km. These <b data-f="shortn"></b> city trips are, at <b data-f="shortkm"></b> per km, and they pull the non-airport average up.</p>
+        </div></div>
+        <div class="step" data-step="3"><div class="card">
+          <div class="label">The rule</div>
+          <h3>Every fare comes from one formula</h3>
+          <p><b>$2.50 flat + $1.10 per km + $0.20 per minute, times surge.</b> No airport term (<span data-f="airterm"></span>). Spread that flat fee over more km and you get these curves.</p>
+        </div></div>
+        <div class="step" data-step="4"><div class="card">
+          <div class="label">The test</div>
+          <h3>The airport adds nothing</h3>
+          <p>When the analysis worked out the pricing formula from the data, it found no airport charge or discount (<span data-f="airterm"></span>). Comparing equal trips puts the gap at <b>$0.00</b> (<span data-f="finalp"></span>). This is that result as a picture: each trip's fare minus the formula. <b>Both groups land on zero.</b></p>
+        </div></div>
+      </div>
+      <div id="graphic">
+        <div id="g-title"></div>
+        <div id="g-sub"></div>
+        <div id="g-box"><canvas id="g-canvas"></canvas><svg id="g-svg"></svg></div>
+        <div id="g-legend"><span><span class="swatch" style="background:var(--air)"></span>Airport trips</span><span><span class="swatch" style="background:var(--other)"></span>All other trips</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EXPLORER ============ -->
+<section class="sec" id="explore" data-sec="explore">
+  <div class="wide">
+    <div class="sec-head reveal"><div class="sec-num">2 &middot; Explore the data</div><h2>Slice it any way you want. The gap still disappears.</h2></div>
+    <p class="body reveal" style="max-width:62ch">Pick any cities, distances or surge conditions. Every number recalculates live, including the regression.</p>
+    <div class="panel reveal">
+      <div class="controls">
+        <div class="ctl"><span class="label">Cities</span><div class="chips" id="c-city"></div></div>
+        <div class="ctl"><span class="label">Trip distance &nbsp;<span class="rv" id="c-kmv"></span></span>
+          <div class="range2"><div class="track"></div><div class="fill" id="c-fill"></div>
+          <input type="range" id="c-lo" min="0" max="61" step="1" value="0"><input type="range" id="c-hi" min="0" max="61" step="1" value="61"></div></div>
+        <div class="ctl"><span class="label">Surge</span><div class="seg" id="c-surge"><button data-v="all" class="on">All</button><button data-v="yes">Surged</button><button data-v="no">No surge</button></div></div>
+        <div class="ctl"><button class="btn" id="c-reset">Reset</button></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Trips in view</div><div class="v" id="k-n">0</div><div class="s" id="k-ns"></div></div>
+        <div class="kpi"><div class="label">Raw airport gap</div><div class="v" id="k-raw">$0.00</div><div class="s" id="k-raws"></div></div>
+        <div class="kpi"><div class="label">Gap at equal trips</div><div class="v" id="k-adj" style="color:var(--air)">$0.00</div><div class="s" id="k-adjs"></div></div>
+      </div>
+      <div class="ex-body">
+        <div class="ex-chart">
+          <div class="mini-title">Fare per km by trip distance</div>
+          <div class="mini-sub">Lines are averages per 2.5 km. Hover for details.</div>
+          <div id="ex-box"><canvas id="ex-canvas"></canvas><svg id="ex-svg"></svg><div class="tip" id="ex-tip"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CALCULATOR ============ -->
+<section class="sec" id="calc" data-sec="calc">
+  <div class="wide">
+    <div class="sec-head reveal"><div class="sec-num">3 &middot; Price a trip</div><h2>Same formula, different trip</h2></div>
+    <p class="body reveal" style="max-width:62ch">Long, fast trips earn less per km for everyone. Try it.</p>
+    <div class="panel tool reveal">
+      <div class="left">
+        <div class="slider"><div class="top"><span class="label">Distance</span><span class="rv" id="p-kmv"></span></div><input type="range" id="p-km" min="1" max="60" step="0.5" value="26"></div>
+        <div class="slider"><div class="top"><span class="label">Average speed</span><span class="rv" id="p-spv"></span></div><input type="range" id="p-sp" min="10" max="80" step="1" value="35"></div>
+        <div class="label" style="color:var(--muted);font-size:.7rem;margin-bottom:.45rem">Try a typical trip</div>
+        <div class="presets"><button class="chip" data-p="5,20,1">Downtown hop</button><button class="chip" data-p="12,28,1">Cross-town</button><button class="chip" data-p="27,45,1">Airport run</button><button class="chip" data-p="45,60,1">Long highway</button></div>
+        <div style="margin-top:1.6rem"><div class="big" id="p-fare">$0</div><div class="big-sub"><span id="p-min"></span> &middot; <b id="p-fpk"></b> per km</div></div>
+      </div>
+      <div class="right">
+        <div class="mini-title">Where this trip lands</div>
+        <div class="mini-sub">Fare per km the formula gives at your speed, for every distance</div>
+        <svg id="p-curve" width="100%" height="300"></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SIMULATOR ============ -->
+<section class="sec" id="sim" data-sec="sim">
+  <div class="wide">
+    <div class="sec-head reveal"><div class="sec-num">4 &middot; Test a surcharge</div><h2>What if we "fixed" the gap anyway?</h2></div>
+    <p class="body reveal" style="max-width:62ch">Drag the surcharge. The averages even out, but airport riders start paying more than anyone else for the same ride.</p>
+    <div class="panel tool reveal">
+      <div class="left">
+        <div class="slider"><div class="top"><span class="label">Airport surcharge per trip</span><span class="rv" id="s-v"></span></div><input type="range" id="s-in" min="0" max="15" step="0.01" value="0"></div>
+        <div class="presets"><button class="chip" data-s="0">None</button><button class="chip" data-s="5">$5</button><button class="chip" id="s-close">Close the raw gap</button></div>
+        <div class="out-grid">
+          <div class="out"><div class="label">Extra paid by riders</div><div class="v" id="s-total">$0</div></div>
+          <div class="out"><div class="label">Overcharge per km</div><div class="v" id="s-over" style="color:var(--bad)">$0.00/km</div></div>
+        </div>
+        <div class="sim-verdict" id="s-verdict"></div>
+      </div>
+      <div class="right">
+        <div class="mini-title">Fare per km, average trip</div>
+        
+        <svg id="s-chart" width="100%" height="300"></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHECKS ============ -->
+<section class="sec" id="checks" data-sec="checks">
+  <div class="wide">
+    <div class="sec-head reveal"><div class="sec-num">5 &middot; Other checks</div><h2>Three other places the gap could hide. It doesn't.</h2></div>
+    <div class="checks" id="check-grid"></div>
+  </div>
+</section>
+
+<!-- ============ DECISION ============ -->
+<section class="sec" id="decision" data-sec="decision">
+  <div class="wide"><div style="max-width:880px">
+    <div class="sec-head reveal"><div class="sec-num">6 &middot; The decision</div><h2>Recommendation: leave airport pricing alone</h2></div>
+    <div class="reveal" id="opts"></div>
+    <div class="limits reveal"><b>Limit:</b> the data has no driver-side costs, like the empty drive back from the airport. If drivers start avoiding airport runs, the fix would be a driver bonus, not a rider surcharge.</div>
+    <footer>Data: BUS 310 RideShare SQLite database, opened read-only. Completed trips only, n = <span data-f="n"></span>. Airport trip = pickup or dropoff in an airport zone. Methods: Welch t-test, OLS regression with robust (HC1) standard errors, chi-square tests. The live numbers in "Explore the data" are recalculated in your browser from the same trips. Every query and script is in the <a href="https://github.com/revanwright/bju-bus-310-template-repo">project repository</a>, with the <a href="https://github.com/revanwright/bju-bus-310-template-repo/blob/main/AI_DISCLOSURE.md">AI use disclosure</a>.</footer>
+  </div></div>
+</section>
+
+<script>
+(async function () {
+const D = await (await fetch('data.json')).json();
+const S = D.summary, T = D.trips, N = D.n;
+const C = { air: '#1F4E8C', air2: '#7FA0C7', other: '#A39B8C', ink: '#1C1A17', muted: '#6E665A', rule: '#DCD2C0', paper: '#F6F1E7', good: '#2F6B4F', bad: '#9B2C2C', flat: '#C9B99A' };
+const BASE = 2.5, PKM = 1.1, PMIN = 0.2;
+
+// ---------- helpers
+const money = (x, d = 2) => { if (Math.abs(x) < 0.5 * Math.pow(10, -d)) x = 0; return (x < 0 ? '-$' : '$') + Math.abs(x).toFixed(d); };
+const comma = d3.format(',');
+const pv = p => p < 0.001 ? 'p < 0.001' : 'p = ' + p.toFixed(p < 0.01 ? 3 : 2);
+const byType = Object.fromEntries(S.by_type.map(r => [r.trip_type, r]));
+const final = S.models[S.models.length - 1];
+const rawPct = Math.abs(S.ttest.gap) / S.ttest.non_airport_mean;
+const airTerm = S.formula.find(r => r.term.startsWith('airport'));
+const shortBand = { n: 0, s: 0 };
+for (let i = 0; i < N; i++) if (T.km[i] < 15) { shortBand.n++; shortBand.s += T.fare[i] / T.km[i]; }
+const fills = {
+  rawpct: Math.round(rawPct * 100) + '%', n: comma(N), airkm: money(byType.Airport.mean_fare_per_km), othkm: money(byType['Non-airport'].mean_fare_per_km),
+  finalp: pv(final.p_value), tt: 't = ' + S.ttest.t.toFixed(1) + ', ' + pv(S.ttest.p_value),
+  airlen: byType.Airport.mean_km.toFixed(1) + ' km', othlen: byType['Non-airport'].mean_km.toFixed(1) + ' km',
+  shortn: comma(shortBand.n), shortkm: money(shortBand.s / shortBand.n), airterm: pv(airTerm.p_value)
+};
+document.querySelectorAll('[data-f]').forEach(el => el.textContent = fills[el.dataset.f]);
+
+// ---------- trips array
+const P = new Array(N);
+const rnd = d3.randomLcg(42);
+for (let i = 0; i < N; i++) {
+  const km = T.km[i], mn = T.min[i], sg = T.surge[i], fare = T.fare[i];
+  const fpk = fare / km;
+  P[i] = { i, km, mn, sg, fare, fpk, air: T.airport[i] === 1, city: T.city[i], mpk: mn / km,
+           res: fpk - sg * (BASE / km + PKM + PMIN * mn / km), j: rnd(), j2: rnd(), x: 0, y: 0, a: 0 };
+}
+const drawOrder = P.slice().sort((a, b) => a.air - b.air);
+
+// ---------- progress, nav, reveal
+const prog = document.getElementById('progress');
+addEventListener('scroll', () => { const h = document.documentElement; prog.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%'; }, { passive: true });
+const secObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === e.target.dataset.sec)); }), { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('[data-sec]').forEach(s => { if (s.tagName !== 'A') secObs.observe(s); });
+const revObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+document.querySelectorAll('.reveal').forEach(el => revObs.observe(el));
+
+// ---------- hero counters
+function countTo(el, to, fmt, ms = 1600) {
+  const t0 = performance.now();
+  (function f(t) { const k = Math.min(1, (t - t0) / ms), e = d3.easeCubicOut(k); el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(f); })(t0);
+}
+setTimeout(() => {
+  countTo(document.getElementById('s1'), rawPct * 100, v => Math.round(v) + '%');
+  countTo(document.getElementById('s2'), Math.abs(S.ttest.gap), v => money(Math.abs(S.ttest.gap) - v + final.airport_effect_per_km), 2000);
+  countTo(document.getElementById('s3'), S.decision.surcharge_needed_per_trip, v => money(v));
+}, 350);
+
+// ================= SCROLLY GRAPHIC =================
+const gBox = document.getElementById('g-box'), gCan = document.getElementById('g-canvas'), gSvg = d3.select('#g-svg');
+const gCtx = gCan.getContext('2d');
+const M = { t: 24, r: 24, b: 44, l: 58 };
+let W, H, dpr, step = -1, anim = null;
+const xKm = d3.scaleLinear().domain([0, 62]);
+const yF = d3.scaleLinear().domain([1, 5]);
+const yR = d3.scaleLinear().domain([-0.6, 0.6]);
+const gx = gSvg.append('g').attr('class', 'axis');
+const gy = gSvg.append('g').attr('class', 'axis');
+const gGrid = gSvg.insert('g', ':first-child').attr('class', 'grid');
+const gShade = gSvg.insert('g', ':first-child');
+const gAnn = gSvg.append('g');
+const gTitle = document.getElementById('g-title'), gSub = document.getElementById('g-sub');
+
+function sizeG() {
+  const r = gBox.getBoundingClientRect(); W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
+  gCan.width = W * dpr; gCan.height = H * dpr; gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  xKm.range([M.l, W - M.r]); yF.range([H - M.b, M.t]); yR.range([H - M.b, M.t]);
+}
+function targets(s) {
+  const out = [];
+  const stripW = (W - M.l - M.r) * 0.17;
+  const cxA = M.l + (W - M.l - M.r) * 0.3, cxO = M.l + (W - M.l - M.r) * 0.7;
+  for (const p of P) {
+    let x, y, a;
+    const hidden = p.fpk > 5; const fy = yF(Math.min(Math.max(p.fpk, 1), 5));
+    if (s === 0) { x = (p.air ? cxA : cxO) + (p.j - 0.5) * 2 * stripW * Math.sqrt(p.j2); y = fy; a = p.air ? .42 : .3; }
+    else if (s <= 3) { x = xKm(p.km); y = fy; a = p.air ? .5 : .35; if (s === 2) a = (!p.air && p.km < 15) ? .75 : .07; }
+    else { x = xKm(p.km); y = yR(Math.max(-0.6, Math.min(0.6, p.res))); a = p.air ? .5 : .35; }
+    if (hidden && s < 4) a = 0;
+    out.push([x, y, a]);
+  }
+  return out;
+}
+function draw() {
+  gCtx.clearRect(0, 0, W, H);
+  const r = W < 600 ? 1.3 : 1.7;
+  for (const p of drawOrder) {
+    if (p.a < 0.01) continue;
+    gCtx.globalAlpha = p.a; gCtx.fillStyle = p.air ? C.air : C.other;
+    gCtx.beginPath(); gCtx.arc(p.x, p.y, r, 0, 6.2832); gCtx.fill();
+  }
+  gCtx.globalAlpha = 1;
+}
+function moveTo(s, instant) {
+  const tg = targets(s);
+  if (anim) anim.stop();
+  if (instant) { P.forEach((p, i) => { [p.x, p.y, p.a] = tg[i]; }); draw(); return; }
+  const from = P.map(p => [p.x, p.y, p.a]);
+  const dur = 1300;
+  anim = d3.timer(el => {
+    let done = true;
+    for (let i = 0; i < N; i++) {
+      const p = P[i], delay = p.j * 350;
+      let k = Math.max(0, Math.min(1, (el - delay) / (dur - 350)));
+      if (k < 1) done = false;
+      k = d3.easeCubicInOut(k);
+      p.x = from[i][0] + (tg[i][0] - from[i][0]) * k;
+      p.y = from[i][1] + (tg[i][1] - from[i][1]) * k;
+      p.a = from[i][2] + (tg[i][2] - from[i][2]) * k;
+    }
+    draw();
+    if (done) anim.stop();
+  });
+}
+function axes(s) {
+  const t = gSvg.transition().duration(900);
+  const resid = s === 4;
+  const y = resid ? yR : yF;
+  const yAxis = d3.axisLeft(y).ticks(6).tickSize(0).tickPadding(8).tickFormat(resid ? (v => (v > 0 ? '+' : '') + money(v)) : d3.format('$.2f'));
+  gy.attr('transform', `translate(${M.l},0)`).transition(t).call(yAxis);
+  gGrid.transition(t).call(d3.axisLeft(y).ticks(6).tickSize(-(W - M.l - M.r)).tickFormat('')).attr('transform', `translate(${M.l},0)`);
+  gGrid.select('.domain').remove();
+  if (s === 0) {
+    gx.transition(t).style('opacity', 0);
+  } else {
+    gx.attr('transform', `translate(0,${H - M.b})`).transition(t).style('opacity', 1)
+      .call(d3.axisBottom(xKm).ticks(7).tickSize(0).tickPadding(10).tickFormat(d => d + ' km'));
+  }
+  // shade under 15 km
+  const sh = gShade.selectAll('rect').data(s === 2 || s === 3 ? [1] : []);
+  sh.enter().append('rect').attr('fill', '#D9CDB6').attr('fill-opacity', .28).attr('x', xKm(0)).attr('y', M.t).attr('height', H - M.t - M.b).attr('width', 0)
+    .merge(sh).transition(t).attr('x', xKm(0)).attr('width', xKm(15) - xKm(0)).attr('height', H - M.t - M.b);
+  sh.exit().transition(t).attr('width', 0).remove();
+  // annotations
+  gAnn.selectAll('*').interrupt().transition().duration(250).style('opacity', 0).remove();
+  const A = gAnn.append('g').style('opacity', 0);
+  A.transition().delay(700).duration(600).style('opacity', 1);
+  const cxA = M.l + (W - M.l - M.r) * 0.3, cxO = M.l + (W - M.l - M.r) * 0.7, half = (W - M.l - M.r) * 0.19;
+  if (s === 0) {
+    [[cxA, byType.Airport.mean_fare_per_km, 'Airport trips', C.air], [cxO, byType['Non-airport'].mean_fare_per_km, 'All other trips', C.muted]].forEach(([cx, m, name, col]) => {
+      A.append('line').attr('x1', cx - half).attr('x2', cx + half).attr('y1', yF(m)).attr('y2', yF(m)).attr('stroke', C.ink).attr('stroke-width', 2);
+      A.append('text').attr('class', 'ann ann-big').attr('x', cx).attr('y', yF(m) - 12).attr('text-anchor', 'middle').attr('fill', col === C.air ? C.air : C.ink).text(money(m) + ' / km');
+      A.append('text').attr('class', 'ann').attr('x', cx).attr('y', H - M.b + 26).attr('text-anchor', 'middle').attr('font-weight', 600).text(name);
+    });
+  }
+  if (s === 2) {
+    A.append('text').attr('class', 'ann').attr('x', (xKm(0) + xKm(15)) / 2).attr('y', M.t + 16).attr('text-anchor', 'middle').attr('font-weight', 600).text('No airport trips');
+    A.append('text').attr('class', 'ann').attr('x', (xKm(0) + xKm(15)) / 2).attr('y', M.t + 32).attr('text-anchor', 'middle').attr('fill', C.muted).text('under 15 km');
+  }
+  if (s === 3) {
+    const line = d3.line().x(d => xKm(d[0])).y(d => yF(d[1])).curve(d3.curveBasis);
+    [[25, 'City pace, 25 km/h'], [50, 'Highway pace, 50 km/h']].forEach(([sp, lab], k) => {
+      const pts = d3.range(1.6, 61, 0.4).map(km => [km, BASE / km + PKM + PMIN * 60 / sp]).filter(d => d[1] <= 5);
+      const path = A.append('path').attr('d', line(pts)).attr('fill', 'none').attr('stroke', C.ink).attr('stroke-width', 2.2).attr('stroke-dasharray', k ? '6 4' : null);
+      const last = pts[pts.length - 1];
+      A.append('text').attr('class', 'ann').attr('x', xKm(last[0])).attr('y', yF(last[1]) - 9).attr('text-anchor', 'end').attr('font-weight', 600).text(lab);
+    });
+    A.append('text').attr('class', 'ann').attr('x', xKm(4)).attr('y', yF(4.75)).attr('fill', C.muted).text('Fare per km the formula predicts, no surge');
+  }
+  if (s === 4) {
+    A.append('line').attr('x1', M.l).attr('x2', W - M.r).attr('y1', yR(0)).attr('y2', yR(0)).attr('stroke', C.ink).attr('stroke-width', 1);
+    const mA = d3.mean(P.filter(p => p.air), p => p.res), mO = d3.mean(P.filter(p => !p.air), p => p.res);
+    A.append('text').attr('class', 'ann ann-big').attr('x', xKm(40)).attr('y', yR(0.32)).attr('fill', C.air).text('Airport trips: ' + money(mA) + ' / km');
+    A.append('text').attr('class', 'ann ann-big').attr('x', xKm(4)).attr('y', yR(0.32)).text('Other trips: ' + money(mO) + ' / km');
+    A.append('text').attr('class', 'ann').attr('x', xKm(4)).attr('y', yR(-0.42)).attr('fill', C.muted).text('99% of trips land within a third of a cent of the formula. None is off by more than 2 cents.');
+  }
+}
+const titles = [
+  ['Airport trips earn less per kilometer', 'Fare per km, each dot one completed trip (' + comma(P.filter(p => p.fpk > 5).length) + ' very short trips above $5 not shown)'],
+  ['Fare per km falls as trips get longer', 'Fare per km by trip distance'],
+  ['Short trips are all city trips', 'Fare per km by trip distance; trips under 15 km highlighted'],
+  ['The pricing formula draws the same curve', 'Fare per km by trip distance, with the formula at two speeds'],
+  ['After the formula, nothing is left', 'Actual fare per km minus the formula\'s prediction, by trip distance'],
+];
+function setStep(s) {
+  if (s === step) return; const first = step === -1; step = s;
+  gTitle.style.opacity = 0;
+  setTimeout(() => { gTitle.textContent = titles[s][0]; gSub.textContent = titles[s][1]; gTitle.style.opacity = 1; }, 200);
+  axes(s); moveTo(s, first);
+}
+sizeG(); setStep(0);
+const scroller = scrollama();
+scroller.setup({ step: '.step', offset: 0.6 }).onStepEnter(r => {
+  document.querySelectorAll('.step').forEach(el => el.classList.toggle('is-active', el === r.element));
+  setStep(+r.element.dataset.step);
+});
+addEventListener('resize', () => { sizeG(); const s = step; step = -1; setStep(s); scroller.resize(); drawEx(); });
+
+// ================= OLS (robust HC1) =================
+function ols(rows, yf, xfs) {
+  const n = rows.length, k = xfs.length + 1;
+  if (n <= k + 2) return null;
+  const XtX = Array.from({ length: k }, () => new Float64Array(k)), Xty = new Float64Array(k);
+  const X = new Array(n), y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = rows[i], x = new Float64Array(k); x[0] = 1;
+    for (let j = 1; j < k; j++) x[j] = xfs[j - 1](r);
+    X[i] = x; y[i] = yf(r);
+    for (let a = 0; a < k; a++) { Xty[a] += x[a] * y[i]; for (let b = a; b < k; b++) XtX[a][b] += x[a] * x[b]; }
+  }
+  for (let a = 0; a < k; a++) for (let b = 0; b < a; b++) XtX[a][b] = XtX[b][a];
+  const inv = invert(XtX); if (!inv) return null;
+  const beta = new Float64Array(k);
+  for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) beta[a] += inv[a][b] * Xty[b];
+  const meat = Array.from({ length: k }, () => new Float64Array(k));
+  for (let i = 0; i < n; i++) {
+    let e = y[i]; for (let a = 0; a < k; a++) e -= X[i][a] * beta[a];
+    const e2 = e * e;
+    for (let a = 0; a < k; a++) for (let b = a; b < k; b++) meat[a][b] += X[i][a] * X[i][b] * e2;
+  }
+  for (let a = 0; a < k; a++) for (let b = 0; b < a; b++) meat[a][b] = meat[b][a];
+  // var(beta_1) = (inv meat inv)[1][1] * n/(n-k)
+  const row = new Float64Array(k);
+  for (let b = 0; b < k; b++) for (let c = 0; c < k; c++) row[b] += inv[1][c] * meat[c][b];
+  let v = 0; for (let b = 0; b < k; b++) v += row[b] * inv[b][1];
+  v *= n / (n - k);
+  const se = Math.sqrt(Math.max(v, 1e-30)), t = beta[1] / se;
+  return { b: beta[1], se, p: 2 * (1 - normCdf(Math.abs(t))), lo: beta[1] - 1.96 * se, hi: beta[1] + 1.96 * se, n };
+}
+function invert(A) {
+  const n = A.length, M2 = A.map((r, i) => { const x = new Float64Array(2 * n); x.set(r); x[n + i] = 1; return x; });
+  for (let c = 0; c < n; c++) {
+    let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(M2[r][c]) > Math.abs(M2[piv][c])) piv = r;
+    if (Math.abs(M2[piv][c]) < 1e-12) return null;
+    [M2[c], M2[piv]] = [M2[piv], M2[c]];
+    const d = M2[c][c]; for (let j = 0; j < 2 * n; j++) M2[c][j] /= d;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M2[r][c]; if (f) for (let j = 0; j < 2 * n; j++) M2[r][j] -= f * M2[c][j]; }
+  }
+  return M2.map(r => Array.from(r.slice(n)));
+}
+function normCdf(z) { const t = 1 / (1 + 0.2316419 * z), d = 0.3989423 * Math.exp(-z * z / 2); const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return 1 - p; }
+function adjModel(rows, cityList) {
+  const ov = rows.filter(r => r.km >= 15);
+  if (!ov.some(r => r.air) || !ov.some(r => !r.air)) return null;
+  const xs = [r => r.air ? 1 : 0, r => 1 / r.km, r => r.mpk, r => r.sg];
+  const cs = cityList.filter(c => ov.some(r => r.city === c));
+  cs.slice(1).forEach(c => xs.push(r => r.city === c ? 1 : 0));
+  // drop surge if constant
+  const sgs = new Set(ov.map(r => r.sg)); if (sgs.size < 2) xs.splice(3, 1);
+  const m = ols(ov, r => r.fpk, xs);
+  if (m) { m.nA = ov.filter(r => r.air).length; m.nO = ov.length - m.nA; }
+  return m;
+}
+
+// ================= EXPLORER =================
+const st = { cities: new Set([0, 1, 2, 3]), lo: 0, hi: 61, surge: 'all' };
+const cityWrap = document.getElementById('c-city');
+D.cities.forEach((c, i) => { const b = document.createElement('button'); b.className = 'chip on'; b.textContent = c; b.onclick = () => { if (st.cities.has(i) && st.cities.size === 1) return; st.cities.has(i) ? st.cities.delete(i) : st.cities.add(i); b.classList.toggle('on'); update(); }; cityWrap.appendChild(b); });
+const lo = document.getElementById('c-lo'), hi = document.getElementById('c-hi');
+function rangeUI() {
+  let a = +lo.value, b = +hi.value; if (a > b - 2) { if (this === lo) lo.value = a = b - 2; else hi.value = b = a + 2; }
+  st.lo = a; st.hi = b;
+  document.getElementById('c-kmv').textContent = a + ' to ' + (b >= 61 ? '60+' : b) + ' km';
+  const f = document.getElementById('c-fill'); f.style.left = (a / 61 * 100) + '%'; f.style.width = ((b - a) / 61 * 100) + '%';
+}
+lo.oninput = function () { rangeUI.call(this); scheduleUpdate(); }; hi.oninput = function () { rangeUI.call(this); scheduleUpdate(); };
+document.querySelectorAll('#c-surge button').forEach(b => b.onclick = () => { document.querySelectorAll('#c-surge button').forEach(x => x.classList.remove('on')); b.classList.add('on'); st.surge = b.dataset.v; update(); });
+document.getElementById('c-reset').onclick = () => { st.cities = new Set([0, 1, 2, 3]); cityWrap.querySelectorAll('.chip').forEach(c => c.classList.add('on')); lo.value = 0; hi.value = 61; rangeUI(); document.querySelectorAll('#c-surge button').forEach((x, i) => x.classList.toggle('on', i === 0)); st.surge = 'all'; update(); };
+let raf = 0; function scheduleUpdate() { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }
+
+const exBox = document.getElementById('ex-box'), exCan = document.getElementById('ex-canvas'), exCtx = exCan.getContext('2d'), exSvg = d3.select('#ex-svg'), tip = document.getElementById('ex-tip');
+const EM = { t: 14, r: 16, b: 34, l: 50 };
+const ex = d3.scaleLinear().domain([0, 62]), ey = d3.scaleLinear().domain([1, 4.2]);
+exSvg.append('clipPath').attr('id', 'exclip').append('rect').attr('id', 'exclipr');
+const exGrid = exSvg.append('g').attr('class', 'grid'), exX = exSvg.append('g').attr('class', 'axis'), exY = exSvg.append('g').attr('class', 'axis'), exLines = exSvg.append('g').attr('clip-path', 'url(#exclip)'), exHover = exSvg.append('g');
+let sel = [], bins = [];
+function filtered() { return P.filter(p => st.cities.has(p.city) && p.km >= st.lo && (st.hi >= 61 || p.km <= st.hi) && (st.surge === 'all' || (st.surge === 'yes' ? p.sg > 1 : p.sg <= 1))); }
+function drawEx() {
+  const r = exBox.getBoundingClientRect(), w = r.width, h = r.height, d = window.devicePixelRatio || 1;
+  exCan.width = w * d; exCan.height = h * d; exCtx.setTransform(d, 0, 0, d, 0, 0);
+  ex.range([EM.l, w - EM.r]); ey.range([h - EM.b, EM.t]);
+  d3.select('#exclipr').attr('x', EM.l - 6).attr('y', EM.t - 6).attr('width', w - EM.l - EM.r + 12).attr('height', h - EM.t - EM.b + 12);
+  exCtx.clearRect(0, 0, w, h);
+  const inSel = new Set(sel.map(p => p.i));
+  for (const p of drawOrder) {
+    const on = inSel.has(p.i);
+    if (p.fpk > 4.2) continue;
+    exCtx.globalAlpha = on ? (p.air ? .38 : .26) : .05; exCtx.fillStyle = p.air ? C.air : C.other;
+    exCtx.beginPath(); exCtx.arc(ex(p.km), ey(Math.max(p.fpk, 1)), 1.5, 0, 6.2832); exCtx.fill();
+  }
+  exCtx.globalAlpha = 1;
+  exGrid.attr('transform', `translate(${EM.l},0)`).call(d3.axisLeft(ey).ticks(6).tickSize(-(w - EM.l - EM.r)).tickFormat('')).select('.domain').remove();
+  exY.attr('transform', `translate(${EM.l},0)`).call(d3.axisLeft(ey).ticks(6).tickSize(0).tickPadding(8).tickFormat(d3.format('$.2f')));
+  exX.attr('transform', `translate(0,${h - EM.b})`).call(d3.axisBottom(ex).ticks(7).tickSize(0).tickPadding(10).tickFormat(v => v + ' km'));
+  const line = d3.line().x(b => ex(b.mid)).y(b => ey(b.m)).curve(d3.curveMonotoneX);
+  const groups = ['Other', 'Airport'].map(g => ({ g, pts: bins.filter(b => b.g === g) }));
+  const L = exLines.selectAll('path.l').data(groups, d => d.g);
+  L.enter().append('path').attr('class', 'l').attr('fill', 'none').attr('stroke-width', 3).attr('stroke-linejoin', 'round')
+    .attr('stroke', d => d.g === 'Airport' ? C.air : '#7D7568').merge(L).transition().duration(500).attr('d', d => d.pts.length > 1 ? line(d.pts) : null);
+  const dots = exLines.selectAll('circle').data(bins, b => b.g + b.mid);
+  dots.enter().append('circle').attr('r', 0).attr('stroke', C.paper).attr('stroke-width', 1.5).attr('cx', b => ex(b.mid)).attr('cy', b => ey(b.m))
+    .merge(dots).attr('fill', b => b.g === 'Airport' ? C.air : '#7D7568').transition().duration(500).attr('r', 3.6).attr('cx', b => ex(b.mid)).attr('cy', b => ey(b.m));
+  dots.exit().transition().duration(300).attr('r', 0).remove();
+}
+exSvg.on('mousemove', ev => {
+  const [mx, my] = d3.pointer(ev);
+  let best = null, bd = 900;
+  bins.forEach(b => { const d2 = (ex(b.mid) - mx) ** 2 + (ey(b.m) - my) ** 2; if (d2 < bd) { bd = d2; best = b; } });
+  exHover.selectAll('*').remove();
+  if (!best) { tip.style.opacity = 0; return; }
+  exHover.append('circle').attr('cx', ex(best.mid)).attr('cy', ey(best.m)).attr('r', 7).attr('fill', 'none').attr('stroke', C.ink).attr('stroke-width', 1.5);
+  tip.innerHTML = `<b>${best.g === 'Airport' ? 'Airport trips' : 'Other trips'}</b>, ${best.lo}–${best.lo + 2.5} km<br>${money(best.m)} per km &middot; ${comma(best.n)} trips<br>${best.mpk.toFixed(2)} min per km`;
+  const r = exBox.getBoundingClientRect();
+  tip.style.left = Math.min(ex(best.mid) + 12, r.width - 190) + 'px'; tip.style.top = (ey(best.m) - 60) + 'px'; tip.style.opacity = 1;
+}).on('mouseleave', () => { tip.style.opacity = 0; exHover.selectAll('*').remove(); });
+
+function setKpi(id, html) { const el = document.getElementById(id); if (el.innerHTML !== html) { el.innerHTML = html; el.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 350 }); } }
+function update() {
+  sel = filtered();
+  const A = sel.filter(p => p.air), O = sel.filter(p => !p.air);
+  bins = [];
+  ['Airport', 'Other'].forEach(g => {
+    const arr = g === 'Airport' ? A : O;
+    d3.groups(arr, p => Math.floor(p.km / 2.5)).forEach(([k, v]) => { const mm = d3.mean(v, p => p.fpk); if (v.length >= 15 && k * 2.5 < 60 && mm <= 4.2) bins.push({ g, lo: k * 2.5, mid: k * 2.5 + 1.25, m: d3.mean(v, p => p.fpk), n: v.length, mpk: d3.mean(v, p => p.mpk) }); });
+  });
+  bins.sort((a, b) => a.mid - b.mid);
+  setKpi('k-n', comma(sel.length));
+  setKpi('k-ns', `${comma(A.length)} airport &middot; ${comma(O.length)} other`);
+  const mA = d3.mean(A, p => p.fpk), mO = d3.mean(O, p => p.fpk);
+  if (A.length && O.length) {
+    const raw = ols(sel, p => p.fpk, [p => p.air ? 1 : 0]);
+    setKpi('k-raw', money(mA - mO));
+    setKpi('k-raws', `${(Math.abs(mA - mO) / mO * 100).toFixed(0)}% ${mA < mO ? 'lower' : 'higher'} &middot; ${raw ? pv(raw.p) : ''}`);
+  } else { setKpi('k-raw', '&ndash;'); setKpi('k-raws', 'needs both trip types'); }
+  const adj = adjModel(sel, [...st.cities].sort());
+  if (adj) {
+    setKpi('k-adj', money(adj.b));
+    let cls = 'none', txt = 'No airport effect';
+    if (adj.n < 100 || adj.nA < 30 || adj.nO < 30) { cls = 'tiny'; txt = 'Too few trips to tell'; }
+    else if (adj.p < 0.05 && Math.abs(adj.b) >= 0.05) { cls = 'sig'; txt = 'Real airport difference'; }
+    else if (adj.p < 0.05) { cls = 'tiny'; txt = 'Tiny difference, under 5¢ per km'; }
+    setKpi('k-adjs', `${pv(adj.p)} &middot; ${comma(adj.n)} trips of 15 km+<br><span class="verdict ${cls}">${txt}</span>`);
+  } else { setKpi('k-adj', '&ndash;'); setKpi('k-adjs', 'Needs airport and other trips of 15 km and up'); }
+  drawEx();
+}
+rangeUI(); update();
+
+// ================= CALCULATOR =================
+const pKm = document.getElementById('p-km'), pSp = document.getElementById('p-sp');
+const curveSvg = d3.select('#p-curve');
+const cx = d3.scaleLinear().domain([0, 60]), cy = d3.scaleLinear().domain([1, 4.5]);
+const cg = curveSvg.append('g').attr('class', 'grid'), cxa = curveSvg.append('g').attr('class', 'axis'), cya = curveSvg.append('g').attr('class', 'axis');
+const cPath = curveSvg.append('path').attr('fill', 'none').attr('stroke', C.air).attr('stroke-width', 2.5);
+const cRef = curveSvg.append('path').attr('fill', 'none').attr('stroke', C.other).attr('stroke-width', 1.5).attr('stroke-dasharray', '4 4');
+const cDrop = curveSvg.append('line').attr('stroke', C.air).attr('stroke-dasharray', '2 3');
+const cDot = curveSvg.append('circle').attr('r', 7).attr('fill', C.air).attr('stroke', C.paper).attr('stroke-width', 2.5);
+const cLab = curveSvg.append('text').attr('class', 'ann').attr('font-weight', 600);
+const cRefLab = curveSvg.append('text').attr('class', 'ann').attr('fill', C.muted);
+function calc() {
+  const km = +pKm.value, sp = +pSp.value, sg = 1, mn = km / sp * 60;
+  const fare = (BASE + PKM * km + PMIN * mn) * sg, fpk = fare / km;
+  document.getElementById('p-kmv').textContent = km + ' km'; document.getElementById('p-spv').textContent = sp + ' km/h';
+  document.getElementById('p-fare').textContent = money(fare); document.getElementById('p-min').textContent = Math.round(mn) + ' minutes'; document.getElementById('p-fpk').textContent = money(fpk);
+  const w = curveSvg.node().getBoundingClientRect().width, h = 300, m = { t: 14, r: 26, b: 30, l: 46 };
+  cx.range([m.l, w - m.r]); cy.range([h - m.b, m.t]);
+  cg.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(cy).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat('')).select('.domain').remove();
+  cya.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(cy).ticks(5).tickSize(0).tickPadding(8).tickFormat(d3.format('$.2f')));
+  cxa.attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(cx).ticks(6).tickSize(0).tickPadding(8).tickFormat(v => v + ' km'));
+  const ln = d3.line().x(d => cx(d[0])).y(d => cy(Math.min(4.5, d[1])));
+  const pts = d3.range(1, 60.5, 0.5).map(k => [k, (BASE / k + PKM + PMIN * 60 / sp) * sg]);
+  const ref = d3.range(1, 60.5, 0.5).map(k => [k, BASE / k + PKM + PMIN * 60 / 25]);
+  cPath.attr('d', ln(pts)); cRef.attr('d', ln(ref));
+  const lr = ref[ref.length - 1]; cRefLab.attr('x', cx(lr[0])).attr('y', cy(lr[1]) - 8).attr('text-anchor', 'end').text('city pace, 25 km/h');
+  cDot.attr('cx', cx(km)).attr('cy', cy(Math.min(4.5, fpk))); cDrop.attr('x1', cx(km)).attr('x2', cx(km)).attr('y1', cy(Math.min(4.5, fpk))).attr('y2', h - m.b);
+  cLab.attr('x', cx(km) + (km > 40 ? -12 : 12)).attr('y', cy(Math.min(4.5, fpk)) - 12).attr('text-anchor', km > 40 ? 'end' : 'start').attr('fill', C.air).text(money(fpk) + ' per km');
+}
+[pKm, pSp].forEach(el => el.oninput = calc);
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const [k, s] = b.dataset.p.split(',').map(Number); animSliders([[pKm, k], [pSp, s]], calc); });
+function animSliders(pairs, cb) { const from = pairs.map(([el]) => +el.value), t0 = performance.now(); (function f(t) { const k = d3.easeCubicInOut(Math.min(1, (t - t0) / 600)); pairs.forEach(([el, to], i) => el.value = from[i] + (to - from[i]) * k); cb(); if (k < 1) requestAnimationFrame(f); })(t0); }
+calc();
+
+// ================= SURCHARGE SIMULATOR =================
+const airTrips = P.filter(p => p.air), avgAirFare = d3.mean(airTrips, p => p.fare);
+const sIn = document.getElementById('s-in'), sChart = d3.select('#s-chart');
+const needed = S.decision.surcharge_needed_per_trip, rawGap = Math.abs(S.ttest.gap);
+document.getElementById('s-close').onclick = () => animSliders([[sIn, needed]], sim);
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => animSliders([[sIn, +b.dataset.s]], sim));
+function sim() {
+  const s = +sIn.value;
+  document.getElementById('s-v').textContent = money(s);
+  const newAir = d3.mean(airTrips, p => (p.fare + s) / p.km);
+  const over = d3.mean(airTrips, p => s / p.km);
+  const closed = Math.min(1, (newAir - byType.Airport.mean_fare_per_km) / rawGap);
+  document.getElementById('s-total').textContent = '$' + comma(Math.round(s * airTrips.length));
+  document.getElementById('s-over').textContent = '+' + money(over);
+  const v = document.getElementById('s-verdict');
+  if (s === 0) { v.className = 'sim-verdict'; v.innerHTML = '<b>No surcharge.</b> Airport riders pay the same as anyone for the same trip.'; }
+  else { v.className = 'sim-verdict bad'; v.innerHTML = `<b>Airport riders now pay ${Math.round(over / byType.Airport.mean_fare_per_km * 100)}% more per km</b> than a city rider on the same trip.`; }
+  // chart
+  const w = sChart.node().getBoundingClientRect().width, h = 300, m = { t: 20, r: 20, b: 64, l: 20 };
+  const bars = [
+    { k: 'oth', name: 'All other trips', sub: 'raw average', v: byType['Non-airport'].mean_fare_per_km, c: C.other },
+    { k: 'air', name: 'Airport trips', sub: 'raw average' + (s ? ' + surcharge' : ''), v: newAir, base: byType.Airport.mean_fare_per_km, c: C.air },
+    { k: 'same', name: 'Same airport trips,', sub: 'priced like any trip', v: byType.Airport.mean_fare_per_km, c: '#C9BFAE' },
+  ];
+  const bx = d3.scaleBand().domain(bars.map(b => b.k)).range([m.l, w - m.r]).padding(.38), by = d3.scaleLinear().domain([0, 3]).range([h - m.b, m.t]);
+  const g = sChart.selectAll('g.b').data(bars, d => d.k);
+  const ge = g.enter().append('g').attr('class', 'b');
+  ge.append('rect').attr('class', 'main'); ge.append('rect').attr('class', 'add').attr('fill', C.bad).attr('opacity', .85);
+  ge.append('text').attr('class', 'ann ann-big val').attr('text-anchor', 'middle');
+  ge.append('text').attr('class', 'ann nm').attr('text-anchor', 'middle').attr('font-weight', 600);
+  ge.append('text').attr('class', 'ann sb').attr('text-anchor', 'middle').attr('fill', C.muted);
+  const gm = ge.merge(g);
+  gm.select('rect.main').attr('fill', d => d.c).attr('x', d => bx(d.k)).attr('width', bx.bandwidth()).attr('y', d => by(d.base ?? d.v)).attr('height', d => by(0) - by(d.base ?? d.v));
+  gm.select('rect.add').attr('x', d => bx(d.k)).attr('width', bx.bandwidth()).attr('y', d => d.base ? by(d.v) : by(0)).attr('height', d => d.base ? Math.max(0, by(d.base) - by(d.v)) : 0);
+  gm.select('text.val').attr('x', d => bx(d.k) + bx.bandwidth() / 2).attr('y', d => by(d.v) - 10).attr('font-size', 20).text(d => money(d.v));
+  gm.select('text.nm').attr('x', d => bx(d.k) + bx.bandwidth() / 2).attr('y', h - m.b + 22).text(d => d.name);
+  gm.select('text.sb').attr('x', d => bx(d.k) + bx.bandwidth() / 2).attr('y', h - m.b + 38).text(d => d.sub);
+}
+sIn.oninput = sim; sim();
+
+// ================= CHECKS =================
+const sA = S.surge.find(r => r.trip_type === 'Airport'), sO = S.surge.find(r => r.trip_type === 'Non-airport');
+const kA = S.cancels.find(r => r.trip_type === 'Airport'), kO = S.cancels.find(r => r.trip_type === 'Non-airport');
+const checks = [
+  { q: 'Do airport trips earn less per minute?', a: 'No', bars: [['Airport', S.per_min.airport_fare_per_min, money(S.per_min.airport_fare_per_min), 1.6], ['Other', S.per_min.non_airport_fare_per_min, money(S.per_min.non_airport_fare_per_min), 1.6]],
+    d: `Gap drops to ${(Math.abs(S.per_min.gap_controlling_for_trip_length_and_speed) * 100).toFixed(1)}¢ once length and speed match (${pv(S.per_min.controlled_p_value)}).` },
+  { q: 'Does surge pricing treat them differently?', a: 'No', bars: [['Airport', sA.share_surged, (sA.share_surged * 100).toFixed(1) + '%', .4], ['Other', sO.share_surged, (sO.share_surged * 100).toFixed(1) + '%', .4]],
+    d: `Share of trips that surged (${pv(sA.chi_square_p_value)}).` },
+  { q: 'Do drivers avoid airport trips?', a: 'No, the opposite', bars: [['Airport', kA.driver_cancel_rate, (kA.driver_cancel_rate * 100).toFixed(1) + '%', .07], ['Other', kO.driver_cancel_rate, (kO.driver_cancel_rate * 100).toFixed(1) + '%', .07]],
+    d: `Driver cancellation rate (${pv(kA.p_value)}). Underpaid trips would get cancelled more.` },
+];
+document.getElementById('check-grid').innerHTML = checks.map(c => `<div class="check reveal"><div class="q">${c.q}</div><div class="a">${c.a}</div>
+  ${c.bars.map(([n, v, l, mx]) => `<div class="cbar"><span>${n}</span><div class="b"><i data-w="${v / mx * 100}" style="background:${n === 'Airport' ? C.air : C.other}"></i></div><span class="n">${l}</span></div>`).join('')}
+  <div class="d">${c.d}</div></div>`).join('');
+const barObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); e.target.querySelectorAll('i[data-w]').forEach(i => i.style.width = i.dataset.w + '%'); barObs.unobserve(e.target); } }), { rootMargin: '0px 0px -15% 0px' });
+document.querySelectorAll('#check-grid .check').forEach(el => barObs.observe(el));
+
+// ================= DECISION =================
+const dz = S.decision;
+document.getElementById('opts').innerHTML = `
+<div class="opt"><div><div class="name">Add an airport surcharge</div><div class="why">${money(dz.surcharge_needed_per_trip)} more per trip (+${Math.round(dz.surcharge_as_pct_of_airport_fare * 100)}%) to fix a gap the pricing never created.</div></div><div class="v">No</div></div>
+<div class="opt"><div><div class="name">Change long-trip pricing</div><div class="why">Cheaper per-km long trips are built into the formula for everyone. Not an airport problem.</div></div><div class="v">Not on this evidence</div></div>
+<div class="opt pick"><div><div class="name">Make no change</div><div class="why">Same rates, same surge, and drivers take airport trips readily.</div></div><div class="v">Recommended</div></div>`;
+})();
+</script>
+</body>
+</html>

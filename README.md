@@ -4,7 +4,10 @@
 
 **Segment:** Completed trips only (`status = 'completed'`, n = 16,827). An *airport trip* is one whose pickup **or** dropoff location has `zone_type = 'airport'` (5,808 trips). Every other completed trip is *non-airport* (11,019 trips).
 
-**Live dashboard:** https://bus310-airport-fares.streamlit.app
+**Interactive dashboard (main):** https://revanwright.github.io/bju-bus-310-template-repo/  
+Scroll-driven story, live filters with an in-browser regression, a fare calculator and a surcharge simulator.
+
+**Streamlit version (backup):** https://bus310-airport-fares.streamlit.app
 
 ## Answer in one paragraph
 
@@ -28,10 +31,12 @@ The course database is included in this repo as `rideshare.db` and is always ope
    python analysis/run_all.py
    ```
    The first script checks the class baseline (16,827 completed trips, mean fare $35.93, SD $26.44) and stops if it does not match.
-4. Launch the dashboard:
+4. Launch the dashboards:
    ```
-   streamlit run app.py
+   streamlit run app.py                       # Streamlit version
+   python -m http.server -d docs 8000         # interactive version, then open http://localhost:8000
    ```
+   `analysis/09_export_web_data.py` (run by `run_all.py`) rebuilds `docs/data.json`, the trip-level file the interactive page reads.
 
 ## What each file does
 
@@ -45,6 +50,7 @@ The course database is included in this repo as `rideshare.db` and is always ope
 | Branch 4: does surge pricing change the picture? | same | `06_surge.py` | `surge_by_trip_type.csv` |
 | Branch 5: do drivers cancel airport trips more often? (chi-square) | `03_requested_trips_with_cancellations.sql` | `07_driver_cancellations.py` | `driver_cancellations.csv` |
 | Decision sizing: what surcharge would close the raw gap? | `02_completed_trips_with_zones.sql` | `08_decision.py` | `decision_sizing.csv` |
+| Export for the interactive page | `02_completed_trips_with_zones.sql` | `09_export_web_data.py` | `docs/data.json` |
 
 `analysis/common.py` holds the shared read-only database connection and prints n and rows dropped after every filter.
 
@@ -52,6 +58,7 @@ The course database is included in this repo as `rideshare.db` and is always ope
 - `queries/`: every SQL query relied on (one .sql file each)
 - `analysis/`: Python scripts for statistical tests and models
 - `data/`: small result files read by the dashboard
-- `app.py`: Streamlit dashboard
+- `app.py`: Streamlit dashboard (backup version)
+- `docs/`: the interactive dashboard (`index.html` + `data.json`), published with GitHub Pages
 - `AGENTS.md`: standing instructions for the AI coding tool
 - `AI_DISCLOSURE.md`: AI tool used, prompt summary, and AI-built parts
